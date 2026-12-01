@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SignBridge AI</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background: #05070d; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; }
+
+        .navbar { display: flex; justify-content: space-between; align-items: center; padding: 16px 6%; border-bottom: 1px solid #1e293b; background: #090d16; }
+        .navbar h2 { cursor: pointer; }
+        .navbar h2 span { color: #00f2fe; text-shadow: 0 0 10px #00f2fe; }
+        .lang-box { display: flex; align-items: center; gap: 10px; }
+        select { background: #0f172a; color: #00f2fe; border: 1px solid #00f2fe; padding: 8px 14px; border-radius: 8px; outline: none; font-weight: 600; cursor: pointer; }
+
+        /* HOME VIEW */
+        #home-view { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 30px 5%; }
+        .hero { text-align: center; margin-bottom: 36px; }
+        .hero h1 { font-size: 2.2rem; margin-bottom: 8px; }
+        .glow-text { color: #00f2fe; text-shadow: 0 0 18px rgba(0, 242, 254, 0.55); }
+        .hero p { color: #94a3b8; font-size: 1rem; }
+
+        .launcher-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 26px; max-width: 1120px; width: 100%; }
+        .launcher-box { background: #0f1626; border: 1px solid #1e293b; border-radius: 20px; padding: 36px 26px; text-align: center; cursor: pointer; transition: all 0.28s ease; }
+        .launcher-box:hover { transform: translateY(-8px); }
+        .launcher-box.b1:hover { border-color: #00f2fe; box-shadow: 0 10px 35px rgba(0, 242, 254, 0.22); }
+        .launcher-box.b2:hover { border-color: #a855f7; box-shadow: 0 10px 35px rgba(168, 85, 247, 0.22); }
+        .launcher-box.b3:hover { border-color: #10b981; box-shadow: 0 10px 35px rgba(16, 185, 129, 0.22); }
+
+        .box-badge { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 4px 12px; border-radius: 20px; margin-bottom: 18px; letter-spacing: 0.8px; text-transform: uppercase; }
+        .b1 .box-badge { background: rgba(0, 242, 254, 0.14); color: #00f2fe; }
+        .b2 .box-badge { background: rgba(168, 85, 247, 0.16); color: #c084fc; }
+        .b3 .box-badge { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+
+        .box-icon { font-size: 3.4rem; display: block; margin-bottom: 16px; }
+        .launcher-box h3 { font-size: 1.35rem; margin-bottom: 10px; color: #f8fafc; }
+        .launcher-box p { color: #94a3b8; font-size: 0.9rem; line-height: 1.5; margin-bottom: 20px; }
+        .open-hint { font-size: 0.85rem; font-weight: 700; }
+        .b1 .open-hint { color: #00f2fe; }
+        .b2 .open-hint { color: #c084fc; }
+        .b3 .open-hint { color: #34d399; }
+
+        /* FEATURE SCREENS */
+        .feature-screen { display: none; max-width: 780px; width: 100%; margin: 28px auto; padding: 0 20px; }
+        .feature-screen.active { display: block; animation: fadeIn 0.25s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .back-btn { background: #1e293b; color: #f8fafc; border: 1px solid #334155; padding: 8px 16px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+        .back-btn:hover { border-color: #00f2fe; color: #00f2fe; }
+
+        .work-card { background: #0f1626; border: 1px solid #1e293b; border-radius: 18px; padding: 24px; box-shadow: 0 0 30px rgba(0, 242, 254, 0.08); }
+        .work-card h2 { margin-bottom: 6px; font-size: 1.4rem; }
+        .work-card .sub { color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px; }
+
+        /* User Browser Webcam + Overlay Canvas */
+        .cam-box { position: relative; border-radius: 14px; overflow: hidden; border: 2px solid #00f2fe; background: #05070d; min-height: 320px; display: flex; align-items: center; justify-content: center; }
+        .cam-box video { width: 100%; height: 340px; object-fit: cover; transform: scaleX(-1); display: block; }
+        .cam-box canvas { position: absolute; top: 0; left: 0; width: 100%; height: 340px; transform: scaleX(-1); pointer-events: none; }
+        .badge { position: absolute; bottom: 12px; left: 12px; background: rgba(5, 7, 13, 0.9); color: #00f2fe; padding: 6px 14px; border-radius: 8px; font-size: 0.85rem; border: 1px solid #00f2fe; font-weight: 600; z-index: 2; }
+
+        textarea {
+            width: 100%; background: #05070d; border: 1px solid #334155; color: #fff;
+            padding: 14px; border-radius: 12px; margin-top: 12px; outline: none;
+            font-size: 1.05rem; line-height: 1.5; resize: none;
+        }
+        textarea:focus { border-color: #00f2fe; }
+
+        .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+        .chips button { background: #1e293b; color: #cbd5e1; padding: 6px 12px; font-size: 0.82rem; border-radius: 18px; border: 1px solid transparent; cursor: pointer; }
+        .chips button:hover { border-color: #a855f7; color: #fff; }
+
+        .btn-row { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+        button.action { cursor: pointer; border: none; border-radius: 10px; padding: 12px 16px; font-weight: 700; font-size: 0.92rem; transition: 0.2s; }
+        .btn-cyan { flex: 2; background: #00c6ff; color: #05070d; }
+        .btn-purple { flex: 2; background: #a855f7; color: #fff; }
+        .btn-green { flex: 2; background: #10b981; color: #05070d; }
+        .btn-download { flex: 2; background: #f59e0b; color: #05070d; }
+        .btn-dark { flex: 1; background: #1e293b; color: #cbd5e1; }
+
+        .audio-box { margin-top: 14px; background: #05070d; border: 1px solid #334155; border-radius: 12px; padding: 12px; display: none; }
+        .audio-box.show { display: block; }
+        .audio-box audio { width: 100%; height: 38px; outline: none; }
+
+        .mic-circle {
+            width: 86px; height: 86px; border-radius: 50%;
+            background: rgba(16, 185, 129, 0.15); border: 2px solid #10b981;
+            color: #10b981; font-size: 2rem; display: flex; align-items: center;
+            justify-content: center; margin: 16px auto 8px; cursor: pointer; transition: 0.25s;
+        }
+        .mic-circle.listening { background: #ef4444; border-color: #ef4444; color: #fff; animation: pulse 1.2s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+        .mic-status { text-align: center; font-size: 0.88rem; color: #34d399; margin-bottom: 10px; }
+        label.chk { font-size: 0.88rem; color: #94a3b8; display: flex; align-items: center; gap: 6px; cursor: pointer; }
+
+        @media (max-width: 850px) { .launcher-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+    <nav class="navbar">
+        <h2 onclick="goHome()">🤟 SignBridge <span>AI</span></h2>
+        <div class="lang-box">
+            <span style="color:#94a3b8; font-size:0.85rem;">Language:</span>
+            <select id="lang" onchange="onLanguageChange()">
+                <option value="en-US">🌐 English</option>
+                <option value="ta-IN">🌐 தமிழ் (Tamil)</option>
+            </select>
+        </div>
+    </nav>
+
+    <!-- HOME SCREEN -->
+    <div id="home-view">
+        <div class="hero">
+            <h1>Welcome to <span class="glow-text">SignBridge AI</span></h1>
+            <p>Select a communication mode below to get started</p>
+        </div>
+
+        <div class="launcher-grid">
+            <div class="launcher-box b1" onclick="openMode('mode1')">
+                <span class="box-badge">Mode 01</span>
+                <span class="box-icon">🤟</span>
+                <h3>Sign Language Detection</h3>
+                <p>Convert real-time hand signs into natural sentences, voice & downloadable MP3</p>
+                <span class="open-hint">Open Mode ➔</span>
+            </div>
+
+            <div class="launcher-box b2" onclick="openMode('mode2')">
+                <span class="box-badge">Mode 02</span>
+                <span class="box-icon">🗣️</span>
+                <h3>Text to Voice</h3>
+                <p>Type any text in English or Tamil, play speech & download as MP3 audio</p>
+                <span class="open-hint">Open Mode ➔</span>
+            </div>
+
+            <div class="launcher-box b3" onclick="openMode('mode3')">
+                <span class="box-badge">Mode 03</span>
+                <span class="box-icon">🎙️</span>
+                <h3>Voice to Text</h3>
+                <p>Speak into your microphone in English or Tamil to transcribe text</p>
+                <span class="open-hint">Open Mode ➔</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODE 1: SIGN LANGUAGE DETECTION -->
+    <div id="mode1" class="feature-screen">
+        <div class="top-bar">
+            <button class="back-btn" onclick="goHome()">← Back to Home</button>
+            <label class="chk"><input type="checkbox" id="auto-speak" checked> Auto-Speak</label>
+        </div>
+        <div class="work-card">
+            <h2>🤟 Sign Language Detection</h2>
+            <p class="sub">Allow camera permission and hold a sign for 1 second</p>
+            <div class="cam-box">
+                <video id="webcam" autoplay playsinline></video>
+                <canvas id="overlay"></canvas>
+                <span class="badge" id="status">Loading AI Hand Tracker...</span>
+            </div>
+            <textarea id="sign-out-text" rows="2" placeholder="Detected sentence will appear here..."></textarea>
+
+            <div class="audio-box" id="m1-audio-box">
+                <audio id="m1-player" controls></audio>
+            </div>
+
+            <div class="btn-row">
+                <button class="action btn-cyan" onclick="speakText('sign-out-text')">🔊 Speak</button>
+                <button class="action btn-download" id="m1-dl-btn" onclick="downloadMP3('sign-out-text', 'm1')">⬇️ Download MP3</button>
+                <button class="action btn-dark" onclick="clearMode1()">Clear</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODE 2: TEXT TO VOICE -->
+    <div id="mode2" class="feature-screen">
+        <div class="top-bar">
+            <button class="back-btn" onclick="goHome()">← Back to Home</button>
+            <span style="color:#c084fc; font-size:0.85rem; font-weight:600;">Text ➔ Speech & MP3</span>
+        </div>
+        <div class="work-card">
+            <h2>🗣️ Text to Voice</h2>
+            <p class="sub">Type any sentence in English or தமிழ், play voice & download MP3 file</p>
+            <textarea id="tts-input" rows="5" placeholder="Type your text here in English or தமிழ்..."></textarea>
+            <div class="chips" id="quick-phrases"></div>
+
+            <div class="audio-box" id="m2-audio-box">
+                <audio id="m2-player" controls></audio>
+            </div>
+
+            <div class="btn-row">
+                <button class="action btn-purple" onclick="speakText('tts-input')">🔊 Speak</button>
+                <button class="action btn-download" id="m2-dl-btn" onclick="downloadMP3('tts-input', 'm2')">⬇️ Download MP3</button>
+                <button class="action btn-dark" onclick="clearMode2()">Clear</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODE 3: VOICE TO TEXT -->
+    <div id="mode3" class="feature-screen">
+        <div class="top-bar">
+            <button class="back-btn" onclick="goHome()">← Back to Home</button>
+            <span style="color:#34d399; font-size:0.85rem; font-weight:600;">Speech ➔ Text</span>
+        </div>
+        <div class="work-card">
+            <h2>🎙️ Voice to Text</h2>
+            <p class="sub">Tap the microphone and speak in English or தமிழ்</p>
+            <div class="mic-circle" id="mic-btn" onclick="toggleVoiceToText()">🎤</div>
+            <div class="mic-status" id="mic-status">Tap mic to start speaking</div>
+            <textarea id="stt-output" rows="5" placeholder="Your spoken words will appear here..."></textarea>
+            <div class="btn-row">
+                <button class="action btn-green" onclick="copyText()">📋 Copy Text</button>
+                <button class="action btn-dark" onclick="document.getElementById('stt-output').value=''">Clear</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MediaPipe Browser Hand Landmarker -->
+    <script type="module">
+        import { HandLandmarker, FilesetResolver } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+        let handLandmarker = null;
+        let webcamRunning = false;
+        let streamRef = null;
+        let lastPredictTime = 0;
+
+        const video = document.getElementById("webcam");
+        const canvas = document.getElementById("overlay");
+        const ctx = canvas.getContext("2d");
+
+        const CONNECTIONS = [
+            [0,1],[1,2],[2,3],[3,4], [0,5],[5,6],[6,7],[7,8],
+            [5,9],[9,10],[10,11],[11,12], [9,13],[13,14],[14,15],[15,16],
+            [13,17],[17,18],[18,19],[19,20], [0,17]
+        ];
+
+        async function initHandTracker() {
+            const vision = await FilesetResolver.forVisionTasks(
+                "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+            );
+            handLandmarker = await HandLandmarker.createFromOptions(vision, {
+                baseOptions: {
+                    modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
+                    delegate: "GPU"
+                },
+                runningMode: "VIDEO",
+                numHands: 1
+            });
+        }
+        initHandTracker();
+
+        window.startUserCamera = async function() {
+            try {
+                streamRef = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = streamRef;
+                webcamRunning = true;
+                video.onloadeddata = () => {
+                    canvas.width = video.videoWidth;
+                    canvas.height = video.videoHeight;
+                    predictLoop();
+                };
+            } catch (err) {
+                document.getElementById("status").innerText = "Camera permission denied!";
+            }
+        };
+
+        window.stopUserCamera = function() {
+            webcamRunning = false;
+            if (streamRef) {
+                streamRef.getTracks().forEach(track => track.stop());
+                streamRef = null;
+            }
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        };
+
+        async function predictLoop() {
+            if (!webcamRunning) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (handLandmarker && video.readyState >= 2) {
+                let results = handLandmarker.detectForVideo(video, performance.now());
+
+                if (results.landmarks && results.landmarks.length > 0) {
+                    const lm = results.landmarks[0];
+
+                    // Draw glowing hand skeleton
+                    ctx.strokeStyle = "#00f2fe";
+                    ctx.lineWidth = 3;
+                    for (const [s, e] of CONNECTIONS) {
+                        ctx.beginPath();
+                        ctx.moveTo(lm[s].x * canvas.width, lm[s].y * canvas.height);
+                        ctx.lineTo(lm[e].x * canvas.width, lm[e].y * canvas.height);
+                        ctx.stroke();
+                    }
+                    ctx.fillStyle = "#ffffff";
+                    for (const pt of lm) {
+                        ctx.beginPath();
+                        ctx.arc(pt.x * canvas.width, pt.y * canvas.height, 4, 0, 2 * Math.PI);
+                        ctx.fill();
+                    }
+
+                    // Send landmarks every 450ms to backend
+                    if (Date.now() - lastPredictTime > 450) {
+                        lastPredictTime = Date.now();
+                        fetch('/predict_sign', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ landmarks: lm })
+                        })
+                        .then(r => r.json())
+                        .then(data => window.handleDetectedSign(data.sign))
+                        .catch(() => {});
+                    }
+                } else {
+                    document.getElementById("status").innerText = "Detected: Scanning...";
+                }
+            }
+            requestAnimationFrame(predictLoop);
+        }
+    </script>
+
+    <script>
+        function openMode(modeId) {
+            document.getElementById('home-view').style.display = 'none';
+            document.querySelectorAll('.feature-screen').forEach(el => el.classList.remove('active'));
+            document.getElementById(modeId).classList.add('active');
+            if (modeId === 'mode1' && window.startUserCamera) window.startUserCamera();
+        }
+
+        function goHome() {
+            document.querySelectorAll('.feature-screen').forEach(el => el.classList.remove('active'));
+            document.getElementById('home-view').style.display = 'flex';
+            if (window.stopUserCamera) window.stopUserCamera();
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        }
+
+        const sentenceMap = {
+            "Hello": { en: "Hello! Nice to meet you.", ta: "வணக்கம்! உங்களைச் சந்தித்ததில் மகிழ்ச்சி." },
+            "Yes": { en: "Yes, I agree with you.", ta: "ஆம், நான் உங்களுடன் உடன்படுகிறேன்." },
+            "No": { en: "No, thank you.", ta: "இல்லை, நன்றி." },
+            "Water": { en: "Please give me some water.", ta: "தயவுசெய்து எனக்குக் கொஞ்சம் தண்ணீர் கொடுங்கள்." },
+            "Help": { en: "I need help immediately!", ta: "எனக்கு உடனடியாக உதவி தேவை!" },
+            "I Love You": { en: "I love you so much!", ta: "நான் உன்னை மிகவும் நேசிக்கிறேன்!" },
+            "Peace": { en: "Wish you peace and happiness.", ta: "உங்களுக்கு அமைதியும் மகிழ்ச்சியும் கிடைக்கட்டும்." }
+        };
+
+        const comboSentences = {
+            "Hello+Help": { en: "Hello! Can you please help me?", ta: "வணக்கம்! தயவுசெய்து எனக்கு உதவ முடியுமா?" },
+            "Hello+Water": { en: "Hello, could I please have some water?", ta: "வணக்கம், எனக்குக் கொஞ்சம் தண்ணீர் கிடைக்குமா?" },
+            "Yes+Water": { en: "Yes, I would like some water please.", ta: "ஆம், எனக்குத் தண்ணீர் வேண்டும்." },
+            "Yes+Help": { en: "Yes, I really need your help.", ta: "ஆம், எனக்கு உங்கள் உதவி நிச்சயம் தேவை." }
+        };
+
+        const quickPhrasesData = {
+            "en-US": ["Hello, how are you?", "Please give me some water.", "I need help.", "Thank you very much!"],
+            "ta-IN": ["வணக்கம், எப்படி இருக்கிறீர்கள்?", "தயவுசெய்து தண்ணீர் கொடுங்கள்.", "எனக்கு உதவி தேவை.", "மிக்க நன்றி!"]
+        };
+
+        let lastWord = "", prevCommittedSign = "", activeKey = "", holdCount = 0;
+        let availableVoices = [];
+
+        if ('speechSynthesis' in window) {
+            availableVoices = window.speechSynthesis.getVoices();
+            window.speechSynthesis.onvoiceschanged = () => { availableVoices = window.speechSynthesis.getVoices(); };
+        }
+
+        function renderQuickPhrases() {
+            let lang = document.getElementById('lang').value;
+            let list = quickPhrasesData[lang] || quickPhrasesData["en-US"];
+            document.getElementById('quick-phrases').innerHTML = list.map(p =>
+                `<button onclick="setAndSpeak('${p.replace(/'/g, "\\'")}')">${p}</button>`
+            ).join('');
+        }
+
+        function setAndSpeak(phrase) {
+            document.getElementById('tts-input').value = phrase;
+            speakRaw(phrase);
+        }
+
+        function getFormattedSentence(key) {
+            let isTamil = document.getElementById('lang').value === "ta-IN";
+            if (comboSentences[key]) return isTamil ? comboSentences[key].ta : comboSentences[key].en;
+            if (sentenceMap[key]) return isTamil ? sentenceMap[key].ta : sentenceMap[key].en;
+            return isTamil ? `நான் சொல்வது: ${key}.` : `I want to say: ${key}.`;
+        }
+
+        function onLanguageChange() {
+            renderQuickPhrases();
+            if (activeKey) document.getElementById('sign-out-text').value = getFormattedSentence(activeKey);
+        }
+
+        window.handleDetectedSign = function(sign) {
+            document.getElementById('status').innerText = "Detected: " + sign;
+            if (sign !== "Scanning..." && sign === lastWord) {
+                holdCount++;
+                if (holdCount === 2) {
+                    let comboKey = prevCommittedSign + "+" + sign;
+                    if (comboSentences[comboKey]) { activeKey = comboKey; prevCommittedSign = ""; }
+                    else { activeKey = sign; prevCommittedSign = sign; }
+
+                    let sentence = getFormattedSentence(activeKey);
+                    document.getElementById('sign-out-text').value = sentence;
+                    if (document.getElementById('auto-speak').checked) speakRaw(sentence);
+                }
+            } else {
+                lastWord = sign;
+                holdCount = 0;
+            }
+        };
+
+        function speakRaw(text) {
+            if (!text || !('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            let s = new SpeechSynthesisUtterance(text);
+            let targetLang = document.getElementById('lang').value;
+            s.lang = targetLang;
+            s.rate = 0.95;
+            if (availableVoices.length === 0) availableVoices = window.speechSynthesis.getVoices();
+            let matched = availableVoices.find(v => v.lang.includes(targetLang.split('-')[0])) || availableVoices.find(v => v.lang.includes('en')) || availableVoices[0];
+            if (matched) s.voice = matched;
+            window.speechSynthesis.speak(s);
+        }
+
+        function speakText(id) {
+            let t = document.getElementById(id).value.trim();
+            if (t) speakRaw(t);
+        }
+
+        async function downloadMP3(textareaId, prefix) {
+            let text = document.getElementById(textareaId).value.trim();
+            if (!text) return alert("Please enter or detect some text first!");
+
+            let btn = document.getElementById(prefix + '-dl-btn');
+            let oldLabel = btn.innerText;
+            btn.innerText = "⏳ Generating MP3...";
+            btn.disabled = true;
+
+            let langCode = document.getElementById('lang').value.split('-')[0];
+
+            try {
+                let response = await fetch('/generate_audio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text, lang: langCode })
+                });
+
+                if (!response.ok) throw new Error("Audio generation failed");
+
+                let blob = await response.blob();
+                let url = URL.createObjectURL(blob);
+
+                let audioBox = document.getElementById(prefix + '-audio-box');
+                let player = document.getElementById(prefix + '-player');
+                player.src = url;
+                audioBox.classList.add('show');
+                player.play();
+
+                let a = document.createElement('a');
+                a.href = url;
+                a.download = `SignBridge_${langCode.toUpperCase()}_${Date.now()}.mp3`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+            } catch (err) {
+                alert("Error generating MP3.");
+            } finally {
+                btn.innerText = oldLabel;
+                btn.disabled = false;
+            }
+        }
+
+        function clearMode1() {
+            document.getElementById('sign-out-text').value = '';
+            document.getElementById('m1-audio-box').classList.remove('show');
+            lastWord = ""; prevCommittedSign = ""; activeKey = "";
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        }
+
+        function clearMode2() {
+            document.getElementById('tts-input').value = '';
+            document.getElementById('m2-audio-box').classList.remove('show');
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        }
+
+        let recognition = null, isListening = false;
+        function toggleVoiceToText() {
+            let SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SR) return alert("Please use Chrome or Edge for Mic");
+            if (isListening && recognition) { recognition.stop(); return; }
+
+            recognition = new SR();
+            recognition.lang = document.getElementById('lang').value;
+            recognition.interimResults = true;
+
+            let micBtn = document.getElementById('mic-btn');
+            let micStatus = document.getElementById('mic-status');
+            let outBox = document.getElementById('stt-output');
+            let existing = outBox.value.trim();
+
+            recognition.onstart = () => { isListening = true; micBtn.classList.add('listening'); micStatus.innerText = "Listening... Speak now!"; };
+            recognition.onresult = (e) => {
+                let txt = Array.from(e.results).map(r => r[0].transcript).join('');
+                outBox.value = (existing ? existing + " " : "") + txt;
+            };
+            recognition.onerror = (e) => { micStatus.innerText = "Error: " + e.error; };
+            recognition.onend = () => { isListening = false; micBtn.classList.remove('listening'); micStatus.innerText = "Tap mic to speak again"; };
+            recognition.start();
+        }
+
+        function copyText() {
+            let box = document.getElementById('stt-output');
+            if (!box.value.trim()) return;
+            box.select();
+            navigator.clipboard.writeText(box.value);
+            document.getElementById('mic-status').innerText = "✅ Copied!";
+        }
+
+        renderQuickPhrases();
+    </script>
+</body>
+</html>
