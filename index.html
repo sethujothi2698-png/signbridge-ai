@@ -54,10 +54,9 @@
         .work-card h2 { margin-bottom: 6px; font-size: 1.4rem; }
         .work-card .sub { color: #94a3b8; font-size: 0.9rem; margin-bottom: 16px; }
 
-        /* User Browser Webcam + Overlay Canvas */
-        .cam-box { position: relative; border-radius: 14px; overflow: hidden; border: 2px solid #00f2fe; background: #05070d; min-height: 320px; display: flex; align-items: center; justify-content: center; }
-        .cam-box video { width: 100%; height: 340px; object-fit: cover; transform: scaleX(-1); display: block; }
-        .cam-box canvas { position: absolute; top: 0; left: 0; width: 100%; height: 340px; transform: scaleX(-1); pointer-events: none; }
+        .cam-box { position: relative; border-radius: 14px; overflow: hidden; border: 2px solid #00f2fe; background: #05070d; min-height: 300px; display: flex; align-items: center; justify-content: center; }
+        .cam-box video { width: 100%; height: 320px; object-fit: cover; transform: scaleX(-1); display: block; }
+        .cam-box canvas { position: absolute; top: 0; left: 0; width: 100%; height: 320px; transform: scaleX(-1); pointer-events: none; }
         .badge { position: absolute; bottom: 12px; left: 12px; background: rgba(5, 7, 13, 0.9); color: #00f2fe; padding: 6px 14px; border-radius: 8px; font-size: 0.85rem; border: 1px solid #00f2fe; font-weight: 600; z-index: 2; }
 
         textarea {
@@ -110,6 +109,9 @@
         </div>
     </nav>
 
+    <!-- Hidden global audio player for mobile compatibility -->
+    <audio id="global-tts-player" playsinline></audio>
+
     <!-- HOME SCREEN -->
     <div id="home-view">
         <div class="hero">
@@ -154,7 +156,7 @@
             <h2>🤟 Sign Language Detection</h2>
             <p class="sub">Allow camera permission and hold a sign for 1 second</p>
             <div class="cam-box">
-                <video id="webcam" autoplay playsinline></video>
+                <video id="webcam" autoplay playsinline muted></video>
                 <canvas id="overlay"></canvas>
                 <span class="badge" id="status">Loading AI Hand Tracker...</span>
             </div>
@@ -251,7 +253,7 @@
 
         window.startUserCamera = async function() {
             try {
-                streamRef = await navigator.mediaDevices.getUserMedia({ video: true });
+                streamRef = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
                 video.srcObject = streamRef;
                 webcamRunning = true;
                 video.onloadeddata = () => {
@@ -275,7 +277,6 @@
 
         async function predictLoop() {
             if (!webcamRunning) return;
-
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
             if (handLandmarker && video.readyState >= 2) {
@@ -284,7 +285,6 @@
                 if (results.landmarks && results.landmarks.length > 0) {
                     const lm = results.landmarks[0];
 
-                    // Draw glowing hand skeleton
                     ctx.strokeStyle = "#00f2fe";
                     ctx.lineWidth = 3;
                     for (const [s, e] of CONNECTIONS) {
@@ -300,7 +300,6 @@
                         ctx.fill();
                     }
 
-                    // Send landmarks every 450ms to backend
                     if (Date.now() - lastPredictTime > 450) {
                         lastPredictTime = Date.now();
                         fetch('/predict_sign', {
@@ -321,7 +320,20 @@
     </script>
 
     <script>
+        // Unlock mobile audio on user tap
+        function unlockMobileAudio() {
+            const player = document.getElementById('global-tts-player');
+            if (player) {
+                player.play().catch(() => {});
+            }
+            if ('speechSynthesis' in window) {
+                const silent = new SpeechSynthesisUtterance('');
+                window.speechSynthesis.speak(silent);
+            }
+        }
+
         function openMode(modeId) {
+            unlockMobileAudio();
             document.getElementById('home-view').style.display = 'none';
             document.querySelectorAll('.feature-screen').forEach(el => el.classList.remove('active'));
             document.getElementById(modeId).classList.add('active');
@@ -333,6 +345,8 @@
             document.getElementById('home-view').style.display = 'flex';
             if (window.stopUserCamera) window.stopUserCamera();
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            const player = document.getElementById('global-tts-player');
+            if (player) player.pause();
         }
 
         const sentenceMap = {
@@ -358,12 +372,6 @@
         };
 
         let lastWord = "", prevCommittedSign = "", activeKey = "", holdCount = 0;
-        let availableVoices = [];
-
-        if ('speechSynthesis' in window) {
-            availableVoices = window.speechSynthesis.getVoices();
-            window.speechSynthesis.onvoiceschanged = () => { availableVoices = window.speechSynthesis.getVoices(); };
-        }
 
         function renderQuickPhrases() {
             let lang = document.getElementById('lang').value;
@@ -375,7 +383,7 @@
 
         function setAndSpeak(phrase) {
             document.getElementById('tts-input').value = phrase;
-            speakRaw(phrase);
+            speakUniversal(phrase);
         }
 
         function getFormattedSentence(key) {
@@ -401,7 +409,7 @@
 
                     let sentence = getFormattedSentence(activeKey);
                     document.getElementById('sign-out-text').value = sentence;
-                    if (document.getElementById('auto-speak').checked) speakRaw(sentence);
+                    if (document.getElementById('auto-speak').checked) speakUniversal(sentence);
                 }
             } else {
                 lastWord = sign;
@@ -409,22 +417,39 @@
             }
         };
 
-        function speakRaw(text) {
-            if (!text || !('speechSynthesis' in window)) return;
-            window.speechSynthesis.cancel();
-            let s = new SpeechSynthesisUtterance(text);
-            let targetLang = document.getElementById('lang').value;
-            s.lang = targetLang;
-            s.rate = 0.95;
-            if (availableVoices.length === 0) availableVoices = window.speechSynthesis.getVoices();
-            let matched = availableVoices.find(v => v.lang.includes(targetLang.split('-')[0])) || availableVoices.find(v => v.lang.includes('en')) || availableVoices[0];
-            if (matched) s.voice = matched;
-            window.speechSynthesis.speak(s);
+        // Universal Speech Engine (Works on Mobile + Desktop + Tamil + English)
+        async function speakUniversal(text) {
+            if (!text) return;
+            let langCode = document.getElementById('lang').value.split('-')[0]; // 'en' or 'ta'
+
+            try {
+                let res = await fetch('/generate_audio', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text, lang: langCode })
+                });
+                if (res.ok) {
+                    let blob = await res.blob();
+                    let url = URL.createObjectURL(blob);
+                    let player = document.getElementById('global-tts-player');
+                    player.src = url;
+                    await player.play();
+                    return;
+                }
+            } catch (e) {}
+
+            // Fallback to browser speechSynthesis
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                let s = new SpeechSynthesisUtterance(text);
+                s.lang = document.getElementById('lang').value;
+                window.speechSynthesis.speak(s);
+            }
         }
 
         function speakText(id) {
             let t = document.getElementById(id).value.trim();
-            if (t) speakRaw(t);
+            if (t) speakUniversal(t);
         }
 
         async function downloadMP3(textareaId, prefix) {
@@ -474,13 +499,15 @@
             document.getElementById('sign-out-text').value = '';
             document.getElementById('m1-audio-box').classList.remove('show');
             lastWord = ""; prevCommittedSign = ""; activeKey = "";
-            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            const player = document.getElementById('global-tts-player');
+            if (player) player.pause();
         }
 
         function clearMode2() {
             document.getElementById('tts-input').value = '';
             document.getElementById('m2-audio-box').classList.remove('show');
-            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            const player = document.getElementById('global-tts-player');
+            if (player) player.pause();
         }
 
         let recognition = null, isListening = false;
